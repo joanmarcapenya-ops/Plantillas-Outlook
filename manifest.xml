@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Manifiesto del complemento "Plantillas de correo" para Outlook.
+  Dirección del panel: https://joanmarcapenya-ops.github.io/Plantillas-Outlook
+  Si cambia el alojamiento, sustituye esa dirección en todo el archivo por la nueva.
+-->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
+           xsi:type="MailApp">
+  <Id>61b78382-b239-4dbb-af91-0785400c8625</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>Bass4</ProviderName>
+  <DefaultLocale>es-ES</DefaultLocale>
+  <DisplayName DefaultValue="Plantillas de correo"/>
+  <Description DefaultValue="Plantillas de correo compartidas del despacho."/>
+  <IconUrl DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/assets/icon-64.png"/>
+  <HighResolutionIconUrl DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/assets/icon-128.png"/>
+  <SupportUrl DefaultValue="https://www.bass4.es"/>
+  <AppDomains>
+    <AppDomain>https://joanmarcapenya-ops.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Mailbox"/>
+  </Hosts>
+  <Requirements>
+    <Sets>
+      <Set Name="Mailbox" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <FormSettings>
+    <Form xsi:type="ItemEdit">
+      <DesktopSettings>
+        <SourceLocation DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/taskpane.html"/>
+      </DesktopSettings>
+    </Form>
+  </FormSettings>
+  <Permissions>ReadWriteItem</Permissions>
+  <Rule xsi:type="RuleCollection" Mode="Or">
+    <Rule xsi:type="ItemIs" ItemType="Message" FormType="Edit"/>
+  </Rule>
+  <DisableEntityHighlighting>false</DisableEntityHighlighting>
+
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/mailappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Requirements>
+      <bt:Sets DefaultMinVersion="1.3">
+        <bt:Set Name="Mailbox"/>
+      </bt:Sets>
+    </Requirements>
+    <Hosts>
+      <Host xsi:type="MailHost">
+        <DesktopFormFactor>
+          <ExtensionPoint xsi:type="MessageComposeCommandSurface">
+            <OfficeTab id="TabDefault">
+              <Group id="grpPlantillas">
+                <Label resid="lblGrupo"/>
+                <Control xsi:type="Button" id="btnPlantillas">
+                  <Label resid="lblBoton"/>
+                  <Supertip>
+                    <Title resid="lblBoton"/>
+                    <Description resid="descBoton"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="icon16"/>
+                    <bt:Image size="32" resid="icon32"/>
+                    <bt:Image size="80" resid="icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <SourceLocation resid="urlPanel"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="icon16" DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/assets/icon-16.png"/>
+        <bt:Image id="icon32" DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/assets/icon-32.png"/>
+        <bt:Image id="icon80" DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="urlPanel" DefaultValue="https://joanmarcapenya-ops.github.io/Plantillas-Outlook/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="lblGrupo" DefaultValue="Bass4"/>
+        <bt:String id="lblBoton" DefaultValue="Plantillas"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="descBoton" DefaultValue="Abre el panel para elegir, rellenar e insertar una plantilla de correo."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
