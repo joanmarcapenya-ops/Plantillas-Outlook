@@ -36,9 +36,121 @@
       };
     });
   }
-  // Versión 2: lectura desde SharePoint con Microsoft Graph (pendiente de la aprobación del proveedor).
+  // ---------------------------------------------------------------- SharePoint (versión 2)
+  // Inicio de sesión con la cuenta de Microsoft 365 de quien usa Outlook (MSAL, autenticación
+  // anidada) y lectura de los Word con Microsoft Graph. Permiso delegado: cada persona solo ve
+  // lo que ya puede ver en SharePoint.
+  var SP = CFG.sharepoint || {};
+  var ALCANCES = ["User.Read", "Sites.Read.All"];
+  var GRAPH = "https://graph.microsoft.com/v1.0";
+  var pca = null, token = null, token_caduca = 0;
+
+  function naaDisponible() {
+    try {
+      return !!(enOutlook && window.msal && msal.createNestablePublicClientApplication &&
+        Office.context.requirements.isSetSupported("NestedAppAuth", "1.1"));
+    } catch (e) { return false; }
+  }
+
+  function guardarToken(r) {
+    token = r.accessToken;
+    token_caduca = r.expiresOn ? new Date(r.expiresOn).getTime() : Date.now() + 30 * 60000;
+    return token;
+  }
+
+  // interactivo=false: intenta sin preguntar; si hace falta, lanza «interaccion».
+  function obtenerToken(interactivo) {
+    if (token && Date.now() < token_caduca - 120000) return Promise.resolve(token);
+    var inicio = pca ? Promise.resolve(pca) : msal.createNestablePublicClientApplication({
+      auth: { clientId: SP.clientId, authority: "https://login.microsoftonline.com/" + SP.tenantId }
+    }).then(function (p) { pca = p; return p; });
+    var req = { scopes: ALCANCES };
+    return inicio.then(function (p) {
+      return p.ssoSilent(req).then(guardarToken, function (err) {
+        if (!interactivo) { var e = new Error("interaccion"); e.causa = err; throw e; }
+        return p.acquireTokenPopup(req).then(guardarToken);
+      });
+    });
+  }
+
+  function graph(ruta) {
+    return obtenerToken(false).then(function (t) {
+      return fetch(ruta.indexOf("http") === 0 ? ruta : GRAPH + ruta, { headers: { Authorization: "Bearer " + t } });
+    }).then(function (r) {
+      if (r.ok) return r.json();
+      var e = new Error("http " + r.status);
+      e.status = r.status;
+      throw e;
+    });
+  }
+
+  function rutaCodificada(ruta) {
+    return ruta.split("/").map(encodeURIComponent).join("/");
+  }
+
   function desdeSharePoint() {
-    return Promise.reject(new Error("La conexión con SharePoint aún no está activada."));
+    var driveId;
+    return graph("/sites/" + SP.host + ":" + SP.sitio + "?$select=id").then(function (site) {
+      return graph("/sites/" + site.id + "/drive?$select=id");
+    }).then(function (drive) {
+      driveId = drive.id;
+      return graph("/drives/" + driveId + "/root:/" + rutaCodificada(SP.carpeta) + ":/children?$top=999");
+    }).then(function (raiz) {
+      var lista = [];
+      var esWord = function (it) { return it.file && /\.docx$/i.test(it.name) && it.name.indexOf("~$") !== 0; };
+      var deArchivo = function (it, categoria) {
+        return {
+          titulo: it.name.replace(/\.docx$/i, ""),
+          categoria: categoria,
+          leer: function () {
+            // Se pide un enlace de descarga nuevo cada vez (caduca al cabo de un rato).
+            return graph("/drives/" + driveId + "/items/" + it.id).then(function (meta) {
+              return fetch(meta["@microsoft.graph.downloadUrl"]);
+            }).then(function (r) {
+              if (!r.ok) throw new Error("descarga " + r.status);
+              return r.arrayBuffer();
+            });
+          }
+        };
+      };
+      raiz.value.filter(esWord).forEach(function (it) { lista.push(deArchivo(it, "General")); });
+      var carpetas = raiz.value.filter(function (it) { return it.folder; });
+      return Promise.all(carpetas.map(function (c) {
+        return graph("/drives/" + driveId + "/items/" + c.id + "/children?$top=999").then(function (hijos) {
+          hijos.value.filter(esWord).forEach(function (it) { lista.push(deArchivo(it, c.name)); });
+        });
+      })).then(function () { return lista; });
+    });
+  }
+
+  function explicarError(e) {
+    if (e && e.message === "interaccion") return null;
+    if (e && (e.status === 401 || e.status === 403)) return "No tienes acceso a la carpeta de plantillas de SharePoint. Pide acceso a quien gestiona las plantillas.";
+    if (e && e.status === 404) return "No se encuentra la carpeta «" + SP.carpeta + "» en SharePoint.";
+    return "No se ha podido conectar con SharePoint (" + ((e && (e.errorCode || e.message)) || "error") + ").";
+  }
+
+  function cargarDeSharePoint(interactivo) {
+    $("fuente").textContent = "Cargando plantillas de SharePoint…";
+    $("zonaConectar").classList.add("oculto");
+    var paso = interactivo ? obtenerToken(true) : Promise.resolve();
+    return paso.then(desdeSharePoint).then(function (l) {
+      cargar(l, "SharePoint · " + SP.carpeta);
+    }, function (e) {
+      var msg = explicarError(e);
+      if (msg === null) {
+        // Hace falta que la persona inicie sesión o dé su consentimiento: se pide con un clic.
+        $("fuente").textContent = "";
+        $("zonaConectar").classList.remove("oculto");
+        return;
+      }
+      cargar([], "");
+      $("fuente").innerHTML = "";
+      var span = document.createElement("span");
+      span.className = "error";
+      span.textContent = msg;
+      $("fuente").appendChild(span);
+    });
   }
 
   // ---------------------------------------------------------------- Lista
@@ -275,12 +387,21 @@
       if (l.length) cargar(l, "cargadas desde una carpeta de tu ordenador");
     });
 
-    if (CFG.sharepoint && CFG.sharepoint.activo) {
-      desdeSharePoint().then(function (l) { cargar(l, "SharePoint"); }, function (e) {
-        cargar(desdeDemo(), "demo (SharePoint no disponible: " + e.message + ")");
-      });
+    $("btnConectar").addEventListener("click", function () { cargarDeSharePoint(true); });
+    $("btnActualizar").addEventListener("click", function () {
+      if (SP.activo && naaDisponible()) cargarDeSharePoint(false);
+    });
+
+    if (SP.activo && naaDisponible()) {
+      $("btnActualizar").classList.remove("oculto");
+      cargarDeSharePoint(false);
     } else {
       cargar(desdeDemo(), window.PLANTILLAS_DEMO ? "demo incluida en el panel" : "");
+      if (SP.activo && !window.PLANTILLAS_DEMO) {
+        $("fuente").textContent = enOutlook
+          ? "Esta versión de Outlook no permite conectar con SharePoint. Usa «Cargar carpeta…»."
+          : "Fuera de Outlook no se conecta a SharePoint. Usa «Cargar carpeta…».";
+      }
     }
   }
 

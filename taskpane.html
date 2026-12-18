@@ -39,6 +39,8 @@
   footer button { flex: 1; padding: 8px; border-radius: 4px; border: 1px solid var(--azul); font: inherit; cursor: pointer; }
   .primario { background: var(--azul); color: #fff; }
   .secundario { background: #fff; color: var(--azul); }
+  .conectar { width: 100%; padding: 8px; border-radius: 4px; border: 1px solid var(--azul); font: inherit; cursor: pointer; }
+  .enlace { background: none; border: 0; color: var(--azul); text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 12px; }
   .sep { border: 0; border-top: 1px solid var(--borde); margin: 12px 0; }
 </style>
 </head>
@@ -54,6 +56,11 @@
     <input type="search" id="buscar" placeholder="Buscar plantilla…">
     <div id="lista"></div>
     <div class="fuente" id="fuente"></div>
+    <div id="zonaConectar" class="oculto">
+      <p class="nota">Para ver las plantillas, conecta el panel con tu cuenta de Bass4. Solo hace falta la primera vez.</p>
+      <button class="primario conectar" id="btnConectar">Conectar con SharePoint</button>
+    </div>
+    <button class="enlace oculto" id="btnActualizar">Actualizar lista</button>
     <div class="cargar" id="zonaCargar">
       <label>Cargar Word…<input type="file" id="cargarArchivos" accept=".docx" multiple></label>
       <label>Cargar carpeta…<input type="file" id="cargarCarpeta" webkitdirectory></label>
@@ -79,6 +86,7 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@4.30.0/lib/msal-browser.min.js"></script>
 <script src="config.js"></script>
 <script src="motor-plantillas.js"></script>
 <script src="panel.js"></script>
